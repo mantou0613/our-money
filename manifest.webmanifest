@@ -1,0 +1,10 @@
+{
+  "name": "我們的小金庫",
+  "short_name": "小金庫",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF6F1",
+  "theme_color": "#FFF6F1",
+  "icons": [{ "src": "./icon.png", "sizes": "512x512", "type": "image/png" }]
+}

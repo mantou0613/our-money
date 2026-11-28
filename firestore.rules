@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 只有這兩個 Google 帳號能讀寫（Email 請全部用小寫）
+    // 真正的 Email 只填在 Firebase 主控台，不要填進 GitHub 上的這個檔案
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'your-email@gmail.com',
+          'boyfriend-email@gmail.com'
+        ];
+    }
+
+    match /books/main/{document=**} {
+      allow read, write: if isMember();
+    }
+  }
+}
