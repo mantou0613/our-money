@@ -117,9 +117,10 @@ function accountsView() {
     <span class="sub">${monthText(a)} · 可用額度 ${money(a.limit - a.billed - a.unbilled)}</span>
     <div class="grid" style="--n:${a.lastPayId ? 2 : 1}"><button class="primary" data-act="pay" data-v="${esc(a.id)}" ${a.billed > 0 ? '' : 'disabled'}>${a.billed > 0 ? '我繳清本期了' : '本期無待繳'}</button>${a.lastPayId ? `<button data-act="entry" data-v="${esc(a.lastPayId)}">復原上次繳款</button>` : ''}</div></section>`).join('');
   return `<div class="top"><h1>我們的帳戶</h1><button class="primary" data-act="new">＋ 新增</button></div>
+  <button data-act="goTransfer">⇄ 帳戶之間轉帳</button>
   <span>淨額 ${money(t.net)}　＝ 存款 ${money(t.assets)} − 卡債 ${money(t.debt)}</span>
   ${monthPicker()}${ownerFilter('filter', state.filter)}
-  <h2>銀行與現金</h2>${money_ || '<p class="sub">還沒有帳戶</p>'}
+  <h2>銀行與現金（點一下可編輯、校正餘額）</h2>${money_ || '<p class="sub">還沒有帳戶</p>'}
   <h2>信用卡</h2>${cards || '<p class="sub">還沒有信用卡</p>'}`;
 }
 
@@ -137,6 +138,7 @@ function addView() {
   ${cats ? `<div class="grid" style="--n:3">${cats.map((c) => pill('category', c, d.category, c)).join('')}</div>` : ''}
   ${field('日期', 'date', d.date, `type="date" max="${today()}"`)}
   ${field('備註', 'note', d.note, 'maxlength="40" placeholder="寫點什麼呢？"')}
+  ${d.type === 'transfer' ? '<p class="sub">帳戶之間移動金錢，不算支出。例如：銀行提款到現金、A 銀行轉到 B 銀行。</p>' : ''}
   <h2>${{ expense: '付款方式', income: '存入哪裡', transfer: '從哪裡轉出' }[d.type]}</h2>
   ${ownerFilter('draftFilter', d.filter)}${picks('from', shown, d.fromId)}
   ${d.type === 'transfer' ? `<h2>轉到哪裡</h2>${picks('to', usable, d.toId)}` : ''}
@@ -202,13 +204,13 @@ function renderSheet() {
   let body = '';
   if (sheet.type === 'pay') {
     const card = rollCard(byId(sheet.id), today());
-    const banks = live().filter((a) => a.kind === 'bank');
+    const banks = live().filter((a) => a.kind !== 'card');
     body = `<h1 class="center">繳清 ${esc(card.name)} 本期</h1>
     <p class="center sub">記帳的本期金額 ${money(sheet.cleared)}<br>下期累積會保留。請先完成實際繳款，這裡只做紀錄。</p>
     ${field('實際扣款金額', 'paid', sheet.amount)}
     <p class="sub">如果和銀行帳單不同，可以改成實際金額。差額視為帳單調整，本期仍會清為 0；這裡不支援只繳一部分。</p>
-    <span>用哪個銀行的錢繳？</span>
-    ${banks.map((b) => `<button type="button" class="row pill" data-act="bank" data-v="${esc(b.id)}" aria-pressed="${sheet.bank === b.id}">${tile(b)}<span class="grow">${esc(b.name)}<span class="sub">${esc(names()[b.owner])}</span></span><span>${money(b.balance)}</span></button>`).join('') || '<p>請先新增銀行帳戶</p>'}
+    <span>用哪個帳戶的錢繳？（銀行或現金）</span>
+    ${banks.map((b) => `<button type="button" class="row pill" data-act="bank" data-v="${esc(b.id)}" aria-pressed="${sheet.bank === b.id}">${tile(b)}<span class="grow">${esc(b.name)}<span class="sub">${esc(names()[b.owner])}</span></span><span>${money(b.balance)}</span></button>`).join('') || '<p>請先新增銀行或現金帳戶</p>'}
     <button type="button" class="primary" data-act="confirmPay" ${sheet.bank ? '' : 'disabled'}>確認已繳清本期</button>${close}`;
   }
   if (sheet.type === 'entry') {
@@ -217,13 +219,13 @@ function renderSheet() {
   if (sheet.type === 'account') {
     const f = sheet.form;
     const isNew = !sheet.id;
-    body = `<h1 class="center">${isNew ? '新增帳戶' : '編輯帳戶'}</h1>
+    body = `<h1 class="center">${isNew ? '新增帳戶' : f.kind === 'card' ? '編輯帳戶' : '編輯帳戶・校正餘額'}</h1>
     ${isNew ? pills('kind', f.kind, Object.entries(KIND)) : ''}
     <span class="sub">這是誰的？</span>${pills('owner', f.owner, [['pink', `${names().pink}（粉）`], ['blue', `${names().blue}（藍）`], ['shared', '共用']])}
     <form id="account" style="display:flex;flex-direction:column;gap:10px">
     ${field('名稱', 'name', f.name, 'maxlength="16" required placeholder="例如：台幣帳戶"')}
     ${f.kind === 'card' ? `${field('信用額度', 'limit', f.limit)}${field('結帳日（1–31）', 'closeDay', f.closeDay)}${field('繳款日（1–31）', 'dueDay', f.dueDay)}${isNew ? field('本期應繳', 'billed', f.billed) + field('下期累積', 'unbilled', f.unbilled) + '<span class="sub">本期應繳：已出帳還沒繳的金額。下期累積：還沒出帳的金額。</span>' : ''}`
-      : field(isNew ? '目前餘額' : '校正餘額', 'balance', f.balance)}
+      : field(isNew ? '目前餘額' : '實際餘額', 'balance', f.balance) + (isNew ? '' : '<span class="sub">和銀行 app 或錢包對不上時，改成實際金額。會留下一筆「餘額校正」紀錄，不算支出。</span>')}
     <button class="primary">${isNew ? '新增' : '儲存'}</button></form>
     ${isNew ? '' : '<button type="button" class="ghost danger" data-act="archive">封存帳戶（金額需為 0）</button>'}${close}`;
   }
@@ -297,6 +299,7 @@ document.addEventListener('click', async (event) => {
   else if (act === 'filter') { state.filter = v; render(); }
   else if (act === 'statMode') { state.statMode = v; render(); }
   else if (act === 'type') { Object.assign(d, { type: v, category: CATEGORIES[v]?.[0] || '', fromId: '', toId: '' }); render(); }
+  else if (act === 'goTransfer') { Object.assign(d, { type: 'transfer', category: '', fromId: '', toId: '' }); state.tab = 'add'; render(); window.scrollTo(0, 0); }
   else if (act === 'category') { d.category = v; render(); }
   else if (act === 'draftFilter') { d.filter = v; render(); }
   else if (act === 'from') { d.fromId = v; render(); }

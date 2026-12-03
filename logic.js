@@ -112,7 +112,6 @@ export function applyEntry(input, accounts, today) {
 
   if (e.type === 'pay') {
     const bank = takeMoney(accounts, e.fromId, today);
-    if (bank.kind !== 'bank') fail('請選擇銀行');
     const card = take(accounts, e.toId, today);
     if (card.kind !== 'card') fail('請選擇信用卡');
     if (card.billed <= 0) fail('本期沒有待繳金額');
