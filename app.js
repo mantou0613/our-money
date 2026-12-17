@@ -98,7 +98,7 @@ function homeView() {
     .forEach((e) => (days[e.date] ||= []).push(e));
   return `<div class="top"><span style="display:flex">${face('#FFC2D4')}${face('#B9DCF7')}</span><div style="flex:1"><h1>我們的小金庫</h1><span class="sub">${esc(n.pink)} ＆ ${esc(n.blue)}</span></div></div>
   ${monthPicker()}
-  <section class="hero"><span class="sub">目前扣掉卡債後，我們實際有</span><strong>${money(t.net)}</strong><div class="grid"><div class="mini">銀行＋現金<b>${money(t.assets)}</b></div><div class="mini">信用卡未繳<b>${money(t.debt)}</b></div></div></section>
+  <section class="hero"><span class="sub">目前扣掉卡債後，我們實際有</span><strong>${money(t.net)}</strong><div class="grid"><div class="mini">銀行＋現金<b>${money(t.assets)}</b></div><div class="mini">信用卡未繳<b>${money(t.debt)}</b></div></div>${t.reserved ? `<span class="sub">另有預留款 ${money(t.reserved)}，不計入上面的金額</span>` : ''}</section>
   <section class="box yellow"><div class="top"><span>支出 ${money(s.spent)}</span><span>${budget ? (budget >= s.spent ? `預算剩 ${money(budget - s.spent)}` : `超支 ${money(s.spent - budget)}`) : '尚未設定預算'}</span></div>${budget ? `<div class="bar"><i style="width:${Math.min(100, s.spent / budget * 100)}%"></i></div>` : ''}</section>
   ${live().length ? '' : '<button class="primary" data-act="tab" data-v="accounts">先新增第一個帳戶</button>'}
   ${Object.entries(days).map(([d, list]) => `<h2>${d}</h2>${list.map(entryRow).join('')}`).join('') || '<p class="center sub">這個月還沒有紀錄</p>'}`;
@@ -110,7 +110,7 @@ function accountsView() {
   const n = names();
   const list = live().filter((a) => matches(a, state.filter));
   const monthText = (a) => `${state.month.slice(5)}月消費 ${money(s.byAccount[a.id] || 0)}`;
-  const money_ = list.filter((a) => a.kind !== 'card').map((a) => `<button class="row" data-act="edit" data-v="${esc(a.id)}">${tile(a)}<span class="grow"><span>${esc(a.name)}</span><span class="sub">${esc(n[a.owner])} · ${monthText(a)}</span></span><span class="num">${money(a.balance)}</span></button>`).join('');
+  const money_ = list.filter((a) => a.kind !== 'card').map((a) => `<button class="row" data-act="edit" data-v="${esc(a.id)}">${tile(a)}<span class="grow"><span>${esc(a.name)}</span><span class="sub">${esc(n[a.owner])} · ${monthText(a)}${a.reserved ? ' · 預留款，不計入資產' : ''}</span></span><span class="num">${money(a.balance)}</span></button>`).join('');
   const cards = list.filter((a) => a.kind === 'card').map((a) => `<section class="box">
     <button class="row" style="padding:0" data-act="edit" data-v="${esc(a.id)}">${tile(a)}<span class="grow"><span>${esc(a.name)}</span><span class="sub">${esc(n[a.owner])} · 每月 ${a.closeDay} 日結帳 · ${a.dueDay} 日繳款</span></span><span class="sub">編輯 ›</span></button>
     <div class="grid bills"><div>本期應繳<b>${money(a.billed)}</b></div><div>下期累積<b>${money(a.unbilled)}</b></div></div>
@@ -119,6 +119,7 @@ function accountsView() {
   return `<div class="top"><h1>我們的帳戶</h1><button class="primary" data-act="new">＋ 新增</button></div>
   <button data-act="goTransfer">⇄ 帳戶之間轉帳</button>
   <span>淨額 ${money(t.net)}　＝ 存款 ${money(t.assets)} − 卡債 ${money(t.debt)}</span>
+  ${t.reserved ? `<span class="sub">預留款 ${money(t.reserved)} 不計入淨額</span>` : ''}
   ${monthPicker()}${ownerFilter('filter', state.filter)}
   <h2>銀行與現金（點一下可編輯、校正餘額）</h2>${money_ || '<p class="sub">還沒有帳戶</p>'}
   <h2>信用卡</h2>${cards || '<p class="sub">還沒有信用卡</p>'}`;
@@ -210,7 +211,7 @@ function renderSheet() {
     ${field('實際扣款金額', 'paid', sheet.amount)}
     <p class="sub">如果和銀行帳單不同，可以改成實際金額。差額視為帳單調整，本期仍會清為 0；這裡不支援只繳一部分。</p>
     <span>用哪個帳戶的錢繳？（銀行或現金）</span>
-    ${banks.map((b) => `<button type="button" class="row pill" data-act="bank" data-v="${esc(b.id)}" aria-pressed="${sheet.bank === b.id}">${tile(b)}<span class="grow">${esc(b.name)}<span class="sub">${esc(names()[b.owner])}</span></span><span>${money(b.balance)}</span></button>`).join('') || '<p>請先新增銀行或現金帳戶</p>'}
+    ${banks.map((b) => `<button type="button" class="row pill" data-act="bank" data-v="${esc(b.id)}" aria-pressed="${sheet.bank === b.id}">${tile(b)}<span class="grow">${esc(b.name)}<span class="sub">${esc(names()[b.owner])}${b.reserved ? '・預留款' : ''}</span></span><span>${money(b.balance)}</span></button>`).join('') || '<p>請先新增銀行或現金帳戶</p>'}
     <button type="button" class="primary" data-act="confirmPay" ${sheet.bank ? '' : 'disabled'}>確認已繳清本期</button>${close}`;
   }
   if (sheet.type === 'entry') {
@@ -225,7 +226,7 @@ function renderSheet() {
     <form id="account" style="display:flex;flex-direction:column;gap:10px">
     ${field('名稱', 'name', f.name, 'maxlength="16" required placeholder="例如：台幣帳戶"')}
     ${f.kind === 'card' ? `${field('信用額度', 'limit', f.limit)}${field('結帳日（1–31）', 'closeDay', f.closeDay)}${field('繳款日（1–31）', 'dueDay', f.dueDay)}${isNew ? field('本期應繳', 'billed', f.billed) + field('下期累積', 'unbilled', f.unbilled) + '<span class="sub">本期應繳：已出帳還沒繳的金額。下期累積：還沒出帳的金額。</span>' : ''}`
-      : field(isNew ? '目前餘額' : '實際餘額', 'balance', f.balance) + (isNew ? '' : '<span class="sub">和銀行 app 或錢包對不上時，改成實際金額。會留下一筆「餘額校正」紀錄，不算支出。</span>')}
+      : field(isNew ? '目前餘額' : '實際餘額', 'balance', f.balance) + `<label class="field"><span>預留款，不計入我們的資產</span><input type="checkbox" name="reserved" id="f-reserved" ${f.reserved ? 'checked' : ''} style="flex:none;width:26px;height:26px"></label><span class="sub">例如下個月就要繳出去的錢。餘額照常顯示，但不會算進「實際有多少」。</span>` + (isNew ? '' : '<span class="sub">和銀行 app 或錢包對不上時，改成實際金額。會留下一筆「餘額校正」紀錄，不算支出。</span>')}
     <button class="primary">${isNew ? '新增' : '儲存'}</button></form>
     ${isNew ? '' : '<button type="button" class="ghost danger" data-act="archive">封存帳戶（金額需為 0）</button>'}${close}`;
   }
@@ -251,6 +252,7 @@ async function submitAccount() {
     if (!name) throw new Error('請輸入名稱');
     if (live().some((a) => a.name === name && a.id !== id)) throw new Error('這個名稱已經用過了');
     const data = { name, owner: f.owner };
+    if (f.kind !== 'card') data.reserved = !!f.reserved;
     if (f.kind === 'card') {
       Object.assign(data, { limit: number(f.limit), closeDay: number(f.closeDay), dueDay: number(f.dueDay) });
       if (!data.limit) throw new Error('請輸入信用額度');
@@ -338,7 +340,7 @@ document.addEventListener('click', async (event) => {
 document.addEventListener('input', (event) => {
   const el = event.target;
   if (el.closest('#settings')) el.dataset.dirty = '1';
-  else if (sheet?.type === 'account' && el.closest('#sheet')) sheet.form[el.name] = el.value;
+  else if (sheet?.type === 'account' && el.closest('#sheet')) sheet.form[el.name] = el.type === 'checkbox' ? el.checked : el.value;
   else if (sheet?.type === 'pay' && el.name === 'paid') sheet.amount = el.value;
   else if (el.name === 'note' || el.name === 'date') state.draft[el.name] = el.value;
 });

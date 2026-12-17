@@ -39,14 +39,16 @@ export function changeSettings(account, fields, today) {
 
 export function totals(accounts, today) {
   let assets = 0;
+  let reserved = 0;
   let debt = 0;
   for (const raw of accounts) {
     if (raw.archived) continue;
     const a = rollCard(raw, today);
     if (a.kind === 'card') debt += a.billed + a.unbilled;
+    else if (a.reserved) reserved += a.balance;
     else assets += a.balance;
   }
-  return { assets, debt, net: assets - debt };
+  return { assets, reserved, debt, net: assets - debt };
 }
 
 function fail(message) { throw new Error(message); }
